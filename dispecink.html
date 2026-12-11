@@ -128,6 +128,62 @@
     </div>
 
     <!-- SEZNAM PŘIHLÁŠENÝCH POSÁDEK A VYSLÁNÍ DISPEČERA -->
+   <!-- PANEL: VYTVOŘENÍ POSÁDKY Z PŘIHLÁŠENÝCH OSOB (pouze pro MANAGE_CREWS) -->
+<div data-permission="MANAGE_CREWS" class="cad-panel border-t-4 border-t-sky-500">
+  <div class="flex items-center justify-between border-b border-slate-700 pb-2 mb-3">
+    <h2 class="font-bold text-sm text-sky-400">👥 Sestavit posádku z přihlášených osob</h2>
+    <span id="online-users-count" class="text-[11px] bg-slate-800 px-2 py-0.5 rounded text-slate-300">Online: 0</span>
+  </div>
+
+  <div class="grid grid-cols-2 gap-2 mb-2">
+    <div>
+      <label class="cad-label">Volací znak *</label>
+      <input type="text" id="assign-vehicle" class="cad-input font-semibold" placeholder="např. RZP-110">
+    </div>
+    <div>
+      <label class="cad-label">Typ posádky *</label>
+      <select id="assign-type" class="cad-input font-semibold">
+        <option value="RZP">RZP</option>
+        <option value="RLP">RLP</option>
+        <option value="RV">RV</option>
+        <option value="IP">IP (Inspektor provozu)</option>
+        <option value="KORONER">KORONER</option>
+        <option value="ZOS">ZOS</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="mb-2">
+    <label class="cad-label">Základna</label>
+    <input type="text" id="assign-base" class="cad-input" placeholder="např. Nádražní">
+  </div>
+
+  <div class="mb-2">
+    <label class="cad-label">Vedoucí posádky (Záchranář / Lékař) *</label>
+    <select id="assign-paramedic" class="cad-input font-semibold">
+      <option value="">-- Vyberte z online osob --</option>
+    </select>
+  </div>
+
+  <div class="grid grid-cols-2 gap-2 mb-3">
+    <div>
+      <label class="cad-label">Řidič / Člen posádky</label>
+      <select id="assign-driver" class="cad-input">
+        <option value="">-- Bez řidiče / neobsazeno --</option>
+      </select>
+    </div>
+    <div>
+      <label class="cad-label">Lékař (volitelné)</label>
+      <select id="assign-physician" class="cad-input">
+        <option value="">-- Bez lékaře --</option>
+      </select>
+    </div>
+  </div>
+
+  <button type="button" onclick="createCrewFromOnlineUsers()" class="w-full bg-sky-600 hover:bg-sky-700 text-white py-2 px-3 rounded font-bold text-xs transition">
+    ✅ Vytvořit posádku a zařadit do služby
+  </button>
+</div>
     <div class="lg:col-span-5 flex flex-col gap-4">
       <div class="cad-panel border-t-4 border-t-red-600 flex-1 flex flex-col justify-between">
         <div>
@@ -178,7 +234,93 @@
     }
     setInterval(updateClock, 1000);
     updateClock();
+   
+function renderOnlineUsersSelects(users) {
+  const countEl = document.getElementById('online-users-count');
+  if (countEl) countEl.textContent = `Online: ${users ? users.length : 0}`;
 
+  const selects = ['assign-paramedic', 'assign-driver', 'assign-physician'];
+  selects.forEach((selId, idx) => {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const prevValue = sel.value;
+    const defaultLabel = idx === 0 ? '-- Vyberte z online osob --' : '-- Neobsazeno --';
+    sel.innerHTML = `<option value="">${defaultLabel}</option>`;
+
+    (users || []).forEach((u) => {
+      const roleText = u.roles && u.roles.length ? ` [${u.roles.join(', ')}]` : '';
+      const opt = document.createElement('option');
+      opt.value = u.id;
+      opt.textContent = `${u.displayName}${roleText}`;
+      sel.appendChild(opt);
+    });
+
+    if (prevValue) sel.value = prevValue;
+  });
+}
+
+socket.on('users:online', (users) => {
+  renderOnlineUsersSelects(users);
+});
+
+async function fetchOnlineUsersManual() {
+  try {
+    const res = await fetch(`${SERVER_URL}api/users/online`);
+    if (res.ok) {
+      const users = await res.json();
+      renderOnlineUsersSelects(users);
+    }
+  } catch (e) {}
+}
+
+async function createCrewFromOnlineUsers() {
+  const actor = getDiscordUser();
+  if (!actor || !hasUserPermission('MANAGE_CREWS')) {
+    return alert('Nemáte oprávnění vytvářet posádky.');
+  }
+
+  const vehicle = document.getElementById('assign-vehicle').value.trim();
+  const type = document.getElementById('assign-type').value;
+  const base = document.getElementById('assign-base').value.trim();
+  const paramedicId = document.getElementById('assign-paramedic').value;
+  const driverId = document.getElementById('assign-driver').value;
+  const physicianId = document.getElementById('assign-physician').value;
+
+  if (!vehicle || !paramedicId) {
+    return alert('Zadejte volací znak vozidla a vyberte vedoucího posádky.');
+  }
+  if ((driverId && driverId === paramedicId) || (physicianId && (physicianId === paramedicId || physicianId === driverId))) {
+    return alert('Jedna osoba nemůže zastávat dvě pozice ve stejné posádce.');
+  }
+
+  try {
+    const res = await fetch(`${SERVER_URL}api/crews/assign`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        actorDiscordId: actor.id,
+        vehicle,
+        type,
+        base,
+        paramedicId,
+        driverId: driverId || null,
+        physicianId: physicianId || null
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return alert(data.error || 'Chyba při vytváření posádky.');
+    }
+
+    document.getElementById('assign-vehicle').value = '';
+    document.getElementById('assign-paramedic').value = '';
+    document.getElementById('assign-driver').value = '';
+    document.getElementById('assign-physician').value = '';
+    fetchCrewsManual();
+  } catch (e) {
+    alert('Nepodařilo se spojit se serverem.');
+  }
+}
     function initCall() {
       const now = new Date();
       document.getElementById('cad-time').value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
@@ -264,7 +406,7 @@
 
     async function fetchCrewsManual() {
       try {
-        const res = await fetch(`${SERVER_URL}/api/crews`);
+        const res = await fetch(`${SERVER_URL}api/crews`);
         const data = await res.json();
         renderCrews(data);
       } catch (e) {
@@ -373,7 +515,7 @@
 
       sessionStorage.setItem('zzs_active_shift', JSON.stringify(dispCrew));
       socket.emit('crew:login', dispCrew);
-      fetch(`${SERVER_URL}/api/crews/login`, {
+      fetch(`${SERVER_URL}api/crews/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dispCrew)
@@ -399,7 +541,7 @@
       };
 
       socket.emit('crew:login', koronerCrew);
-      fetch(`${SERVER_URL}/api/crews/login`, {
+      fetch(`${SERVER_URL}api/crews/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(koronerCrew)

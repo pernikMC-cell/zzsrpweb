@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="cs" class="light">
 <head>
+  <script src="discord-session.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ZZS PrahaRP | Portál</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="discord-session.js"></script>
+ 
 
   <style>
     :root {
@@ -77,9 +79,9 @@
           🔔 Test pageru ZZS
         </button>
         <div id="discord-auth-box"></div>
-        <a href="dispecink.html" class="bg-amber-600 hover:bg-amber-700 px-3 py-1.5 rounded text-xs font-bold text-white transition">
-          📻 Dispečink ZOS
-        </a>
+        <a href="dispecink.html" data-permission="ACCESS_DISPECINK" class="bg-amber-600 hover:bg-amber-700 px-3 py-1.5 rounded text-xs font-bold text-white transition">
+  📻 Dispečink ZOS
+</a>
         <a href="lekarska.html" class="bg-purple-700 hover:bg-purple-800 px-3 py-1.5 rounded text-xs font-bold text-white transition">
           🩺 Lékař / Koroner
         </a>
@@ -100,13 +102,13 @@
     <!-- Karty všech 5 modulů -->
     <div class="grid gap-4 md:grid-cols-5">
       <!-- 1. Dispečink ZOS -->
-      <article class="panel card-link p-5 border-amber-500/40 flex flex-col justify-between">
+      <article data-permission="ACCESS_DISPECINK" class="panel card-link p-5 border-amber-500/40 flex flex-col justify-between">
         <div>
           <h2 class="font-bold text-base text-amber-500 mb-1">Dispečink ZOS (155)</h2>
           <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Příjem tísňových hovorů, vyslání posádek, koronera nebo samotného dispečera.</p>
         </div>
-        <a href="dispecink.html" class="bg-amber-600 hover:bg-amber-700 text-white text-center py-2 rounded text-xs font-bold transition">Otevřít ZOS CAD →</a>
-      </article>
+        <a href="dispecink.html"  class="bg-amber-600 hover:bg-amber-700 text-white text-center py-2 rounded text-xs font-bold transition">Otevřít ZOS CAD →</a>
+      </article> 
 
       <!-- 2. EKP / ZOV -->
       <article class="panel card-link p-5 flex flex-col justify-between">
@@ -392,8 +394,9 @@
 
     const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     const SERVER_URL = "https://37.60.241.137:2584/";
-    const socket = io(SERVER_URL, { transports: ['websocket', 'polling'] });
-
+    const socket = io(SERVER_URL, { transports: ['websocket', 'polling'] }); 
+     registerSessionSocket(socket);
+     bindAutoLogoutOnClose(() => socket);
     function getActiveShift() {
       try { return JSON.parse(sessionStorage.getItem('zzs_active_shift') || 'null'); } catch(e) { return null; }
     }
@@ -467,15 +470,14 @@
   sessionStorage.setItem('zzs_active_shift', JSON.stringify(shiftData));
   socket.emit('crew:login', shiftData);
 
-  fetch(`${SERVER_URL}/api/crews/login`, {
+  fetch(`${SERVER_URL}api/crews/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(shiftData)
   }).catch(() => {});
 
   playSinglePagerBurst();
-  closeShiftModal();
-  updateShiftUI();
+ 
 }
 
     function endShift() {
@@ -483,23 +485,23 @@
       if (confirm('Ukončit směnu?')) {
         if (shift && shift.vehicle) {
           socket.emit('crew:logout', shift.vehicle);
-          fetch(`${SERVER_URL}/api/crews/logout`, {
+          fetch(`${SERVER_URL}api/crews/logout`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ vehicle: shift.vehicle })
           }).catch(() => {});
         }
         sessionStorage.removeItem('zzs_active_shift');
-        closeShiftModal();
-        updateShiftUI();
+ 
+   
       }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
-      updateShiftUI();
+ 
     });
-  bindAutoLogoutOnClose(() => socket);
+ 
   </script>
 </body>
 </html>
