@@ -6,6 +6,8 @@
   <title>ZZS PrahaRP | Portál</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="discord-session.js"></script>
+
   <style>
     :root {
       --portal-bg: #f4f6f8;
@@ -90,10 +92,12 @@
           <span id="theme-icon">🌙</span>
         </button>
       </div>
-    </div>
-  </header>
+    </div> 
+    <div id="discord-auth-box"></div>
+  </header> 
 
   <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 flex flex-col gap-6">
+  
 
     <!-- Stav směny -->
     <div class="panel p-4 flex items-center justify-between border-blue-400/40">
@@ -407,7 +411,7 @@
     const socket = io(SERVER_URL, { transports: ['websocket', 'polling'] });
 
     function getActiveShift() {
-      try { return JSON.parse(localStorage.getItem('zzs_active_shift') || 'null'); } catch(e) { return null; }
+      try { return JSON.parse(sessionStorage.getItem('zzs_active_shift') || 'null'); } catch(e) { return null; }
     }
 
     socket.on('dispatch:incoming', (call) => {
@@ -515,7 +519,7 @@
         driver: document.getElementById('sh-driver').value.trim()
       };
 
-      localStorage.setItem('zzs_active_shift', JSON.stringify(shiftData));
+      sessionStorage.setItem('zzs_active_shift', JSON.stringify(shiftData));
       socket.emit('crew:login', shiftData);
 
       fetch(`${SERVER_URL}/api/crews/login`, {
@@ -540,7 +544,7 @@
             body: JSON.stringify({ vehicle: shift.vehicle })
           }).catch(() => {});
         }
-        localStorage.removeItem('zzs_active_shift');
+        sessionStorage.removeItem('zzs_active_shift');
         closeShiftModal();
         updateShiftUI();
       }
@@ -550,6 +554,7 @@
       initTheme();
       updateShiftUI();
     });
+  bindAutoLogoutOnClose(() => socket);
   </script>
 </body>
 </html>
