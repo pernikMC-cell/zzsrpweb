@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+DOCTYPE html>
 <html lang="cs">
 <head>
   <meta charset="UTF-8">
@@ -286,4 +286,289 @@
       const vehicle = document.getElementById('assign-vehicle').value.trim();
       const type = document.getElementById('assign-type').value;
       const base = document.getElementById('assign-base').value.trim();
-      const paramedicId = document.get
+      const paramedicId = document.getElementById('assign-paramedic').value;
+      const driverId = document.getElementById('assign-driver').value;
+      const physicianId = document.getElementById('assign-physician').value;
+
+      if (!vehicle || !paramedicId) {
+        return alert('Zadejte volací znak vozidla a vyberte vedoucího posádky.');
+      }
+      if ((driverId && driverId === paramedicId) || (physicianId && (physicianId === paramedicId || physicianId === driverId))) {
+        return alert('Jedna osoba nemůže zastávat dvě pozice ve stejné posádce.');
+      }
+
+      try {
+        const res = await fetch(`${SERVER_URL}/api/crews/assign`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            actorDiscordId: actor.id,
+            vehicle,
+            type,
+            base,
+            paramedicId,
+            driverId: driverId || null,
+            physicianId: physicianId || null
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return alert(data.error || 'Chyba při vytváření posádky.');
+        }
+
+        document.getElementById('assign-vehicle').value = '';
+        document.getElementById('assign-paramedic').value = '';
+        document.getElementById('assign-driver').value = '';
+        document.getElementById('assign-physician').value = '';
+        fetchCrewsManual();
+      } catch (e) {
+        alert('Nepodařilo se spojit se serverem.');
+      }
+    }
+
+    function initCall() {
+      const now = new Date();
+      document.getElementById('cad-time').value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('cad-event-id').textContent = 'VÝZVA: ZOS-' + Date.now().toString().slice(-6);
+    }
+
+    function setQuickIndication(text, formType) {
+      document.getElementById('cad-indication').value = text;
+      document.getElementById('cad-target-form').value = formType;
+      if (formType === 'LEKARSKA') {
+        document.getElementById('cad-priority').value = 'III. Stupeň';
+      }
+    }
+
+    function clearSelectedCrews() {
+      document.querySelectorAll('input[name="selected_crew"]').forEach(cb => {
+        cb.checked = false;
+      });
+    }
+
+    function syncFormWithSelectedCrews() {
+      const checked = Array.from(document.querySelectorAll('input[name="selected_crew"]:checked'));
+      const hasKoroner = checked.some(cb => {
+        const crew = JSON.parse(cb.closest('label').dataset.crew);
+        return crew.type === 'KORONER';
+      });
+      if (hasKoroner) {
+        document.getElementById('cad-target-form').value = 'LEKARSKA';
+      }
+    }
+
+    function renderCrews(crews) {
+      const container = document.getElementById('crews-container');
+      const btn = document.getElementById('btn-dispatch');
+      const badge = document.getElementById('crew-count-badge');
+      container.innerHTML = '';
+
+      badge.textContent = crews ? crews.length : 0;
+
+      if (!crews || crews.length === 0) {
+        container.innerHTML = `
+          <div class="p-4 bg-slate-900/70 border border-dashed border-slate-700 rounded text-center">
+            <p class="font-bold text-amber-400 text-xs">Žádná posádka není přihlášena.</p>
+            <p class="text-[11px] text-slate-400 mt-1">Záchranáři se hlásí přes „Nástup do služby“, nebo posádku sestavte níže z přihlášených osob.</p>
+          </div>
+        `;
+        btn.disabled = true;
+        return;
+      }
+
+      btn.disabled = false;
+      crews.forEach((c) => {
+        const div = document.createElement('label');
+        div.className = 'flex items-center justify-between p-3 bg-slate-900/80 border border-slate-700 hover:border-amber-400 rounded cursor-pointer transition';
+
+        let typeBadgeClass = 'bg-blue-900/60 text-sky-300';
+        if (c.type === 'KORONER') typeBadgeClass = 'bg-purple-900/80 text-purple-200 border border-purple-600';
+        if (c.type === 'ZOS' || c.type === 'IP') typeBadgeClass = 'bg-amber-900/80 text-amber-200 border border-amber-600';
+
+        div.innerHTML = `
+          <div class="flex items-center gap-3">
+            <input type="checkbox" name="selected_crew" value="${c.vehicle}" onchange="syncFormWithSelectedCrews()" class="w-4 h-4 text-amber-500 rounded">
+            <div>
+              <p class="font-bold text-white text-xs">${c.vehicle} <span class="${typeBadgeClass} px-1.5 py-0.5 rounded text-[10px]">${c.type}</span></p>
+              <p class="text-[11px] text-slate-300">Vedoucí: <b>${c.paramedic}</b>${c.driver ? ' | ' + c.driver : ''}</p>
+              <p class="text-[10px] text-slate-400">Základna: ${c.base || '-'}</p>
+            </div>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-900 text-emerald-300 border border-emerald-700">VOLNÝ</span>
+        `;
+        div.dataset.crew = JSON.stringify(c);
+        container.appendChild(div);
+      });
+    }
+
+    socket.on('crews:list', (crews) => {
+      renderCrews(crews);
+    });
+
+    socket.on('crew:error', (err) => {
+      if (err && err.message) alert(err.message);
+    });
+
+    async function fetchCrewsManual() {
+      try {
+        const res = await fetch(`${SERVER_URL}/api/crews`);
+        const data = await res.json();
+        renderCrews(data);
+      } catch (e) {
+        console.error('Chyba REST API posádek:', e);
+      }
+    }
+
+    socket.on('connect', () => {
+      document.getElementById('ws-dot').className = 'w-3 h-3 rounded-full bg-emerald-500 animate-pulse';
+      document.getElementById('ws-text').textContent = 'ONLINE (WS)';
+      socket.emit('crews:get');
+      socket.emit('users:get');
+      fetchCrewsManual();
+      fetchOnlineUsersManual();
+    });
+
+    socket.on('disconnect', () => {
+      document.getElementById('ws-dot').className = 'w-3 h-3 rounded-full bg-red-500';
+      document.getElementById('ws-text').textContent = 'OFFLINE';
+    });
+
+    function dispatchSelectedCrew() {
+      const checkedBoxes = Array.from(document.querySelectorAll('input[name="selected_crew"]:checked'));
+      if (checkedBoxes.length === 0) return alert('Vyberte alespoň jednu posádku.');
+
+      const location = document.getElementById('cad-location').value.trim();
+      const indication = document.getElementById('cad-indication').value.trim();
+      if (!location || !indication) return alert('Zadejte místo události a indikaci.');
+
+      const crews = checkedBoxes.map(cb => JSON.parse(cb.closest('label').dataset.crew));
+      const eventId = document.getElementById('cad-event-id').textContent.replace('VÝZVA: ', '');
+      const baseTargetForm = document.getElementById('cad-target-form').value;
+
+      let myShift = null;
+      try { myShift = JSON.parse(sessionStorage.getItem('zzs_active_shift') || 'null'); } catch (e) {}
+
+      let myDispatchedPayload = null;
+      let myDispatchedTargetForm = null;
+      const dispatchedVehicles = [];
+
+      crews.forEach((crew) => {
+        const targetForm = crew.type === 'KORONER' ? 'LEKARSKA' : baseTargetForm;
+        const payload = {
+          id: eventId,
+          time: document.getElementById('cad-time').value,
+          vehicle: crew.vehicle,
+          crewType: crew.type,
+          paramedic: crew.paramedic,
+          driver: crew.driver,
+          physician: crew.physician,
+          base: crew.base,
+          location: location,
+          indication: indication,
+          phone: document.getElementById('cad-phone').value,
+          caller: document.getElementById('cad-caller').value,
+          patient: document.getElementById('cad-patient').value,
+          patientAge: document.getElementById('cad-patient-age').value,
+          charakter: document.getElementById('cad-charakter').value,
+          priority: document.getElementById('cad-priority').value,
+          targetForm: targetForm,
+          note: document.getElementById('cad-note').value
+        };
+
+        socket.emit('dispatch:send', payload);
+        dispatchedVehicles.push(crew.vehicle);
+
+        if (myShift && myShift.vehicle === crew.vehicle) {
+          myDispatchedPayload = payload;
+          myDispatchedTargetForm = targetForm;
+        }
+      });
+
+      if (myDispatchedPayload) {
+        localStorage.setItem('zzs_accepted_dispatch', JSON.stringify(myDispatchedPayload));
+        if (confirm(`🚨 Vyslal(a) jste svou vlastní posádku (${myDispatchedPayload.vehicle}) spolu s dalšími (${dispatchedVehicles.join(', ')}). Chcete rovnou otevřít předvyplněnou výjezdovou kartu?`)) {
+          window.location.href = myDispatchedTargetForm === 'LEKARSKA' ? 'lekarska.html' : 'zov.html';
+          return;
+        }
+      } else {
+        alert(`🚨 K události ${eventId} byly vyslány posádky: ${dispatchedVehicles.join(', ')}.`);
+      }
+
+      document.getElementById('cad-location').value = '';
+      document.getElementById('cad-indication').value = '';
+      clearSelectedCrews();
+      initCall();
+    }
+
+    function registerSelfAsDispatcher() {
+      if (typeof requireDiscordAuth === 'function' && !requireDiscordAuth()) return;
+      const discordUser = typeof getDiscordUser === 'function' ? getDiscordUser() : null;
+
+      const name = prompt('Zadejte jméno dispečera / operátora ZOS, který vyráží na místo:', (discordUser && discordUser.displayName) || 'Operátor ZOS-1');
+      if (!name) return;
+      const callsign = prompt('Zadejte volací znak vozu dispečera / IP:', 'ZOS-100 (Dispečer)');
+      if (!callsign) return;
+
+      const dispCrew = {
+        active: true,
+        discordId: discordUser ? discordUser.id : '',
+        vehicle: callsign.trim(),
+        type: 'ZOS',
+        base: 'Operační středisko ZOS',
+        paramedic: name.trim(),
+        driver: '',
+        physician: ''
+      };
+
+      sessionStorage.setItem('zzs_active_shift', JSON.stringify(dispCrew));
+      socket.emit('crew:login', dispCrew);
+      fetch(`${SERVER_URL}/api/crews/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dispCrew)
+      }).then(() => fetchCrewsManual());
+    }
+
+    function quickAddKoronerCrew() {
+      if (typeof requireDiscordAuth === 'function' && !requireDiscordAuth()) return;
+      const discordUser = typeof getDiscordUser === 'function' ? getDiscordUser() : null;
+
+      const docName = prompt('Zadejte jméno ohledávajícího lékaře (Koronera):', (discordUser && discordUser.displayName) || 'MUDr. Jan Veselý');
+      if (!docName) return;
+
+      const koronerCrew = {
+        active: true,
+        discordId: discordUser ? discordUser.id : '',
+        vehicle: 'KORONER-1',
+        type: 'KORONER',
+        base: 'ZZS PrahaRP - Koroner',
+        paramedic: docName.trim(),
+        driver: '',
+        physician: docName.trim()
+      };
+
+      socket.emit('crew:login', koronerCrew);
+      fetch(`${SERVER_URL}/api/crews/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(koronerCrew)
+      }).then(() => {
+        document.getElementById('cad-target-form').value = 'LEKARSKA';
+        fetchCrewsManual();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCall();
+      fetchCrewsManual();
+      fetchOnlineUsersManual();
+      if (typeof registerSessionSocket === 'function') {
+        registerSessionSocket(socket);
+      }
+      if (typeof bindAutoLogoutOnClose === 'function') {
+        bindAutoLogoutOnClose(() => socket);
+      }
+    });
+  </script>
+</body>
+</html>
