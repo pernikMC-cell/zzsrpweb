@@ -504,34 +504,38 @@
       document.getElementById('modal-shift').classList.remove('flex');
     }
 
-    function saveShift() {
-      const vehicle = document.getElementById('sh-vehicle').value.trim();
-      const paramedic = document.getElementById('sh-paramedic').value.trim();
+ function saveShift() {
+  if (typeof requireDiscordAuth === 'function' && !requireDiscordAuth()) return;
 
-      if (!vehicle || !paramedic) return alert('Zadejte vozidlo a jméno vedoucího posádky.');
+  const discordUser = typeof getDiscordUser === 'function' ? getDiscordUser() : null;
+  const vehicle = document.getElementById('sh-vehicle').value.trim();
+  const paramedic = document.getElementById('sh-paramedic').value.trim();
 
-      const shiftData = {
-        active: true,
-        vehicle: vehicle,
-        type: document.getElementById('sh-type').value,
-        base: document.getElementById('sh-base').value.trim(),
-        paramedic: paramedic,
-        driver: document.getElementById('sh-driver').value.trim()
-      };
+  if (!vehicle || !paramedic) return alert('Zadejte vozidlo a jméno vedoucího posádky.');
 
-      sessionStorage.setItem('zzs_active_shift', JSON.stringify(shiftData));
-      socket.emit('crew:login', shiftData);
+  const shiftData = {
+    active: true,
+    discordId: discordUser ? discordUser.id : '',
+    vehicle: vehicle,
+    type: document.getElementById('sh-type').value,
+    base: document.getElementById('sh-base').value.trim(),
+    paramedic: paramedic,
+    driver: document.getElementById('sh-driver').value.trim()
+  };
 
-      fetch(`${SERVER_URL}/api/crews/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(shiftData)
-      }).catch(() => {});
+  sessionStorage.setItem('zzs_active_shift', JSON.stringify(shiftData));
+  socket.emit('crew:login', shiftData);
 
-      playSinglePagerBurst();
-      closeShiftModal();
-      updateShiftUI();
-    }
+  fetch(`${SERVER_URL}/api/crews/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(shiftData)
+  }).catch(() => {});
+
+  playSinglePagerBurst();
+  closeShiftModal();
+  updateShiftUI();
+}
 
     function endShift() {
       const shift = getActiveShift();
