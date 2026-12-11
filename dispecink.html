@@ -9,16 +9,16 @@
   <script src="discord-session.js"></script>
   <style>
     body { background-color: #0f172a; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
-    .cad-input { font-size: 12px; border: 1px solid #334155; border-radius: 4px; padding: 5px 8px; background-color: #1e293b; color: #f8fafc; width: 100%; outline: none; }
+    .cad-input { font-size: 12px; border: 1px solid #334155; border-radius: 4px; padding: 6px 9px; background-color: #0f172a; color: #f8fafc; width: 100%; outline: none; }
     .cad-input:focus { border-color: #38bdf8; box-shadow: 0 0 0 1px #38bdf8; }
-    .cad-label { font-size: 11px; color: #94a3b8; font-weight: 600; margin-bottom: 2px; display: block; text-transform: uppercase; }
-    .cad-panel { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 14px; }
+    .cad-label { font-size: 11px; color: #94a3b8; font-weight: 600; margin-bottom: 4px; display: block; text-transform: uppercase; letter-spacing: 0.02em; }
+    .cad-panel { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 16px; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <header class="bg-[#0b1329] border-b-2 border-red-600 px-4 py-2.5 flex items-center justify-between shadow-md">
-    <div class="flex items-center gap-3">
+  <header class="bg-[#0b1329] border-b-2 border-red-600 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md">
+    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
       <a href="index.html" class="bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1 rounded font-semibold text-slate-300 transition">
         ← Zpět na portál
       </a>
@@ -33,200 +33,202 @@
         <span class="font-bold text-sm tracking-wide text-white">ZOS PrahaRP – Operační řízení (Linka 155)</span>
       </div>
     </div>
-    <div class="flex items-center gap-4 text-xs font-mono">
+    <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
       <span class="text-slate-400">STAV SPOJENÍ: <b class="text-emerald-400" id="ws-text">PŘIPOJOVÁNÍ...</b></span>
       <span class="bg-slate-800 px-3 py-1 rounded text-sky-400 font-bold" id="live-clock">--:--:--</span>
       <div id="discord-auth-box"></div>
     </div>
   </header>
 
-  <main class="flex-1 p-4 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
+  <main class="flex-1 p-4 max-w-7xl w-full mx-auto flex flex-col gap-4">
 
-    <!-- ZADÁNÍ TÍSŇOVÉHO HOVORU -->
-    <div class="lg:col-span-7 flex flex-col gap-4">
-      <div class="cad-panel border-t-4 border-t-amber-500">
-        <div class="flex items-center justify-between border-b border-slate-700 pb-2 mb-3">
-          <h2 class="font-bold text-base text-amber-400">📞 Nová tísňová výzva</h2>
-          <span class="font-mono text-xs bg-slate-800 px-2.5 py-0.5 rounded text-amber-300 font-bold" id="cad-event-id">VÝZVA: -</span>
-        </div>
+    <!-- HORNÍ MŘÍŽKA: TÍSŇOVÁ VÝZVA + PŘIHLÁŠENÉ POSÁDKY -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-          <div>
-            <label class="cad-label">Čas volání</label>
-            <input type="text" id="cad-time" class="cad-input font-mono font-bold text-amber-400" readonly>
+      <!-- ZADÁNÍ TÍSŇOVÉHO HOVORU -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div class="cad-panel border-t-4 border-t-amber-500 flex-1">
+          <div class="flex items-center justify-between border-b border-slate-700 pb-2.5 mb-3">
+            <h2 class="font-bold text-base text-amber-400">📞 Nová tísňová výzva</h2>
+            <span class="font-mono text-xs bg-slate-800 border border-slate-700 px-2.5 py-0.5 rounded text-amber-300 font-bold" id="cad-event-id">VÝZVA: -</span>
           </div>
-          <div>
-            <label class="cad-label">Telefon volajícího *</label>
-            <input type="text" id="cad-phone" class="cad-input" placeholder="např. 777 123 456">
-          </div>
-          <div>
-            <label class="cad-label">Oznamovatel</label>
-            <input type="text" id="cad-caller" class="cad-input" placeholder="Jméno / vztah / PČR">
-          </div>
-        </div>
 
-        <div class="mb-3">
-          <label class="cad-label">Místo události (Ulice, č.p., obec, patro) *</label>
-          <input type="text" id="cad-location" class="cad-input font-bold text-white text-sm" placeholder="např. Evropská 145/22, Praha 6, 2. patro">
-        </div>
-
-        <div class="mb-3">
-          <label class="cad-label">Indikace výjezdu *</label>
-          <input type="text" id="cad-indication" class="cad-input font-semibold text-amber-300 mb-1.5" placeholder="Důvod výjezdu">
-          <div class="flex flex-wrap gap-1 text-[11px]">
-            <button type="button" onclick="setQuickIndication('Bezvědomí / Kolaps', 'ZOV')" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded">Bezvědomí</button>
-            <button type="button" onclick="setQuickIndication('Bolest na hrudi / AKS', 'ZOV')" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded">Bolest na hrudi</button>
-            <button type="button" onclick="setQuickIndication('Dušnost', 'ZOV')" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded">Dušnost</button>
-            <button type="button" onclick="setQuickIndication('Dopravní nehoda', 'ZOV')" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded">Nehoda</button>
-            <button type="button" onclick="setQuickIndication('KPR - Zástava oběhu', 'ZOV')" class="px-2 py-0.5 bg-red-900 text-red-200 font-bold rounded">KPR</button>
-            <button type="button" onclick="setQuickIndication('Nález těla / Ohledání zemřelého (Koroner)', 'LEKARSKA')" class="px-2 py-0.5 bg-purple-900 text-purple-200 font-bold rounded border border-purple-600">⚰️ Exit / Koroner</button>
-          </div>
-        </div>
-
-        <!-- Pacient, Charakter výjezdu, Naléhavost a Cílový formulář -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-          <div>
-            <label class="cad-label">Jméno pacienta / zemřelého</label>
-            <input type="text" id="cad-patient" class="cad-input" placeholder="Jan Novák (nebo Neznámý)">
-          </div>
-          <div>
-            <label class="cad-label">Věk / Pohlaví</label>
-            <input type="text" id="cad-patient-age" class="cad-input" placeholder="cca 55 let, Muž">
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-          <div>
-            <label class="cad-label">Charakter výjezdu *</label>
-            <select id="cad-charakter" class="cad-input font-bold text-sky-300">
-              <option value="PRI - Primární zásah" selected>PRI - Primární zásah</option>
-              <option value="SEK - Sekundární">SEK - Sekundární</option>
-            </select>
-          </div>
-          <div>
-            <label class="cad-label">Naléhavost *</label>
-            <select id="cad-priority" class="cad-input font-bold text-amber-300">
-              <option value="I. Stupeň">I. Stupeň (Akutní)</option>
-              <option value="II. Stupeň" selected>II. Stupeň (Naléhavý)</option>
-              <option value="III. Stupeň">III. Stupeň (Odložitelný / Koroner)</option>
-            </select>
-          </div>
-          <div>
-            <label class="cad-label">Cílový formulář posádky *</label>
-            <select id="cad-target-form" class="cad-input font-bold text-purple-300">
-              <option value="ZOV" selected>📋 Standardní EKP (zov.html)</option>
-              <option value="LEKARSKA">🩺 Koroner / Lékař (lekarska.html)</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label class="cad-label">Doplňující pokyny pro posádku / Součinnost PČR</label>
-          <input type="text" id="cad-note" class="cad-input" placeholder="Kód vchodu, přítomná hlídka PČR, patro...">
-        </div>
-      </div>
-    </div>
-
-    <!-- SEZNAM PŘIHLÁŠENÝCH POSÁDEK A VYSLÁNÍ DISPEČERA -->
-  <!-- PANEL: VYTVOŘENÍ POSÁDKY Z PŘIHLÁŠENÝCH OSOB (pouze pro MANAGE_CREWS) -->
-<section class="px-4 pb-4 max-w-7xl w-full mx-auto">
-  <div data-permission="MANAGE_CREWS" class="cad-panel border-t-4 border-t-sky-500">
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2.5 mb-3">
-      <h2 class="font-bold text-sm sm:text-base text-sky-400">👥 Sestavit posádku z přihlášených osob</h2>
-      <span id="online-users-count" class="shrink-0 whitespace-nowrap text-xs font-mono bg-slate-800 border border-slate-700 px-2.5 py-1 rounded text-slate-300">Online: 0</span>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-      <div>
-        <label class="cad-label whitespace-nowrap">Volací znak *</label>
-        <input type="text" id="assign-vehicle" class="cad-input font-semibold" placeholder="např. RZP-110">
-      </div>
-      <div>
-        <label class="cad-label whitespace-nowrap">Typ posádky *</label>
-        <select id="assign-type" class="cad-input font-semibold">
-          <option value="RZP">RZP</option>
-          <option value="RLP">RLP</option>
-          <option value="RV">RV</option>
-          <option value="IP">IP (Inspektor provozu)</option>
-          <option value="KORONER">KORONER</option>
-          <option value="ZOS">ZOS</option>
-        </select>
-      </div>
-      <div class="sm:col-span-2">
-        <label class="cad-label whitespace-nowrap">Základna</label>
-        <input type="text" id="assign-base" class="cad-input" placeholder="např. Nádražní">
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-      <div>
-        <label class="cad-label whitespace-nowrap">Vedoucí posádky (Záchranář / Lékař) *</label>
-        <select id="assign-paramedic" class="cad-input font-semibold">
-          <option value="">-- Vyberte z online osob --</option>
-        </select>
-      </div>
-      <div>
-        <label class="cad-label whitespace-nowrap">Řidič / Člen posádky</label>
-        <select id="assign-driver" class="cad-input">
-          <option value="">-- Neobsazeno --</option>
-        </select>
-      </div>
-      <div>
-        <label class="cad-label whitespace-nowrap">Lékař (volitelné)</label>
-        <select id="assign-physician" class="cad-input">
-          <option value="">-- Neobsazeno --</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="flex justify-end">
-      <button type="button" onclick="createCrewFromOnlineUsers()" class="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white py-2 px-4 rounded font-bold text-xs whitespace-nowrap transition">
-        ✅ Vytvořit posádku a zařadit do služby
-      </button>
-    </div>
-  </div>
-</section>
-    <div class="lg:col-span-5 flex flex-col gap-4">
-      <div class="cad-panel border-t-4 border-t-red-600 flex-1 flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between border-b border-slate-700 pb-2 mb-3">
-            <h2 class="font-bold text-base text-white flex items-center gap-2">
-              <span>🚑 Přihlášené posádky ve službě</span>
-              <span id="crew-count-badge" class="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full font-mono">0</span>
-            </h2>
-            <div class="flex items-center gap-2 text-xs">
-              <button type="button" onclick="clearSelectedCrews()" class="text-slate-400 hover:text-white">Zrušit výběr</button>
-              <button type="button" onclick="fetchCrewsManual()" class="text-sky-400 hover:underline">🔄 Obnovit</button>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div>
+              <label class="cad-label">Čas volání</label>
+              <input type="text" id="cad-time" class="cad-input font-mono font-bold text-amber-400" readonly>
+            </div>
+            <div>
+              <label class="cad-label">Telefon volajícího *</label>
+              <input type="text" id="cad-phone" class="cad-input" placeholder="např. 777 123 456">
+            </div>
+            <div>
+              <label class="cad-label">Oznamovatel</label>
+              <input type="text" id="cad-caller" class="cad-input" placeholder="Jméno / vztah / PČR">
             </div>
           </div>
 
-          <div id="crews-container" class="flex flex-col gap-2 max-h-72 overflow-y-auto mb-4">
-            <!-- Posádky -->
+          <div class="mb-3">
+            <label class="cad-label">Místo události (Ulice, č.p., obec, patro) *</label>
+            <input type="text" id="cad-location" class="cad-input font-bold text-white text-sm" placeholder="např. Evropská 145/22, Praha 6, 2. patro">
+          </div>
+
+          <div class="mb-3">
+            <label class="cad-label">Indikace výjezdu *</label>
+            <input type="text" id="cad-indication" class="cad-input font-semibold text-amber-300 mb-2" placeholder="Důvod výjezdu">
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <button type="button" onclick="setQuickIndication('Bezvědomí / Kolaps', 'ZOV')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded transition">Bezvědomí</button>
+              <button type="button" onclick="setQuickIndication('Bolest na hrudi / AKS', 'ZOV')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded transition">Bolest na hrudi</button>
+              <button type="button" onclick="setQuickIndication('Dušnost', 'ZOV')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded transition">Dušnost</button>
+              <button type="button" onclick="setQuickIndication('Dopravní nehoda', 'ZOV')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded transition">Nehoda</button>
+              <button type="button" onclick="setQuickIndication('KPR - Zástava oběhu', 'ZOV')" class="px-2.5 py-1 bg-red-900/80 hover:bg-red-800 text-red-200 font-bold rounded transition">KPR</button>
+              <button type="button" onclick="setQuickIndication('Nález těla / Ohledání zemřelého (Koroner)', 'LEKARSKA')" class="px-2.5 py-1 bg-purple-900/80 hover:bg-purple-800 text-purple-200 font-bold rounded border border-purple-600 transition">⚰️ Exit / Koroner</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="cad-label">Jméno pacienta / zemřelého</label>
+              <input type="text" id="cad-patient" class="cad-input" placeholder="Jan Novák (nebo Neznámý)">
+            </div>
+            <div>
+              <label class="cad-label">Věk / Pohlaví</label>
+              <input type="text" id="cad-patient-age" class="cad-input" placeholder="cca 55 let, Muž">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div>
+              <label class="cad-label">Charakter výjezdu *</label>
+              <select id="cad-charakter" class="cad-input font-bold text-sky-300">
+                <option value="PRI - Primární zásah" selected>PRI - Primární zásah</option>
+                <option value="SEK - Sekundární">SEK - Sekundární</option>
+              </select>
+            </div>
+            <div>
+              <label class="cad-label">Naléhavost *</label>
+              <select id="cad-priority" class="cad-input font-bold text-amber-300">
+                <option value="I. Stupeň">I. Stupeň (Akutní)</option>
+                <option value="II. Stupeň" selected>II. Stupeň (Naléhavý)</option>
+                <option value="III. Stupeň">III. Stupeň (Odložitelný / Koroner)</option>
+              </select>
+            </div>
+            <div>
+              <label class="cad-label">Cílový formulář posádky *</label>
+              <select id="cad-target-form" class="cad-input font-bold text-purple-300">
+                <option value="ZOV" selected>📋 Standardní EKP (zov.html)</option>
+                <option value="LEKARSKA">🩺 Koroner / Lékař (lekarska.html)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="cad-label">Doplňující pokyny pro posádku / Součinnost PČR</label>
+            <input type="text" id="cad-note" class="cad-input" placeholder="Kód vchodu, přítomná hlídka PČR, patro...">
           </div>
         </div>
+      </div>
 
-        <div class="border-t border-slate-700 pt-4 mt-auto flex flex-col gap-2">
-          <button type="button" id="btn-dispatch" onclick="dispatchSelectedCrew()" class="w-full bg-red-600 hover:bg-red-700 text-white py-3 px-4 rounded font-bold text-sm tracking-wide shadow-lg flex items-center justify-center gap-2 transition disabled:opacity-40 disabled:cursor-not-allowed">
-            <span>🚨 VYSLAT VYBRANÉ POSÁDKY</span>
-          </button>
+      <!-- SEZNAM PŘIHLÁŠENÝCH POSÁDEK A VYSLÁNÍ -->
+      <div class="lg:col-span-5 flex flex-col">
+        <div class="cad-panel border-t-4 border-t-red-600 flex-1 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2.5 mb-3">
+              <h2 class="font-bold text-base text-white flex items-center gap-2">
+                <span>🚑 Přihlášené posádky ve službě</span>
+                <span id="crew-count-badge" class="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full font-mono">0</span>
+              </h2>
+              <div class="flex items-center gap-3 text-xs">
+                <button type="button" onclick="clearSelectedCrews()" class="text-slate-400 hover:text-white transition">Zrušit výběr</button>
+                <button type="button" onclick="fetchCrewsManual()" class="text-sky-400 hover:underline transition">🔄 Obnovit</button>
+              </div>
+            </div>
 
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button type="button" onclick="registerSelfAsDispatcher()" class="bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 py-1.5 px-2.5 rounded text-xs font-semibold transition border border-amber-500/40">
-              👮‍♂️ + Vyslat sebe (Dispečera ZOS)
+            <div id="crews-container" class="flex flex-col gap-2 max-h-72 overflow-y-auto mb-4 pr-1">
+              <!-- Posádky -->
+            </div>
+          </div>
+
+          <div class="border-t border-slate-700 pt-4 mt-auto flex flex-col gap-2.5">
+            <button type="button" id="btn-dispatch" onclick="dispatchSelectedCrew()" class="w-full bg-red-600 hover:bg-red-700 text-white py-3 px-4 rounded font-bold text-sm tracking-wide shadow-lg flex items-center justify-center gap-2 transition disabled:opacity-40 disabled:cursor-not-allowed">
+              <span>🚨 VYSLAT VYBRANÉ POSÁDKY</span>
             </button>
-            <button type="button" onclick="quickAddKoronerCrew()" class="bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 py-1.5 px-2.5 rounded text-xs font-semibold transition border border-purple-500/40">
-              ⚰️ + Přihlásit Koronera
-            </button>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" onclick="registerSelfAsDispatcher()" class="bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 py-2 px-2.5 rounded text-xs font-semibold transition border border-amber-500/40">
+                👮‍♂️ + Vyslat sebe (Dispečera ZOS)
+              </button>
+              <button type="button" onclick="quickAddKoronerCrew()" class="bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 py-2 px-2.5 rounded text-xs font-semibold transition border border-purple-500/40">
+                ⚰️ + Přihlásit Koronera
+              </button>
+            </div>
           </div>
         </div>
+      </div>
+
+    </div>
+
+    <!-- SPODNÍ PANEL PŘES CELOU ŠÍŘKU: SESTAVENÍ POSÁDKY Z ONLINE OSOB -->
+    <div data-permission="MANAGE_CREWS" class="cad-panel border-t-4 border-t-sky-500">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2.5 mb-4">
+        <h2 class="font-bold text-base text-sky-400">👥 Sestavit posádku z přihlášených osob</h2>
+        <span id="online-users-count" class="text-xs font-mono bg-slate-900 border border-slate-700 px-3 py-1 rounded text-sky-300 font-semibold">Online: 0</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+        <div>
+          <label class="cad-label">Volací znak *</label>
+          <input type="text" id="assign-vehicle" class="cad-input font-semibold" placeholder="např. RZP-110">
+        </div>
+        <div>
+          <label class="cad-label">Typ posádky *</label>
+          <select id="assign-type" class="cad-input font-semibold">
+            <option value="RZP">RZP</option>
+            <option value="RLP">RLP</option>
+            <option value="RV">RV</option>
+            <option value="IP">IP (Inspektor provozu)</option>
+            <option value="KORONER">KORONER</option>
+            <option value="ZOS">ZOS</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="cad-label">Základna</label>
+          <input type="text" id="assign-base" class="cad-input" placeholder="např. Nádražní">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+        <div>
+          <label class="cad-label">Vedoucí posádky (Záchranář / Lékař) *</label>
+          <select id="assign-paramedic" class="cad-input font-semibold">
+            <option value="">-- Vyberte z online osob --</option>
+          </select>
+        </div>
+        <div>
+          <label class="cad-label">Řidič / Člen posádky</label>
+          <select id="assign-driver" class="cad-input">
+            <option value="">-- Neobsazeno --</option>
+          </select>
+        </div>
+        <div>
+          <label class="cad-label">Lékař (volitelné)</label>
+          <select id="assign-physician" class="cad-input">
+            <option value="">-- Neobsazeno --</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button type="button" onclick="createCrewFromOnlineUsers()" class="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white py-2.5 px-5 rounded font-bold text-xs transition shadow">
+          ✅ Vytvořit posádku a zařadit do služby
+        </button>
       </div>
     </div>
 
   </main>
 
   <script>
-    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const SERVER_URL = "https://37.60.241.137:2584/";
+    const SERVER_URL = "https://37.60.241.137:2584";
 
     const socket = io(SERVER_URL, { transports: ['websocket', 'polling'] });
     window.socket = socket;
@@ -236,331 +238,52 @@
     }
     setInterval(updateClock, 1000);
     updateClock();
-   
-function renderOnlineUsersSelects(users) {
-  const countEl = document.getElementById('online-users-count');
-  if (countEl) countEl.textContent = `Online: ${users ? users.length : 0}`;
 
-  const selects = ['assign-paramedic', 'assign-driver', 'assign-physician'];
-  selects.forEach((selId, idx) => {
-    const sel = document.getElementById(selId);
-    if (!sel) return;
-    const prevValue = sel.value;
-    const defaultLabel = idx === 0 ? '-- Vyberte z online osob --' : '-- Neobsazeno --';
-    sel.innerHTML = `<option value="">${defaultLabel}</option>`;
+    function renderOnlineUsersSelects(users) {
+      const countEl = document.getElementById('online-users-count');
+      if (countEl) countEl.textContent = `Online: ${users ? users.length : 0}`;
 
-    (users || []).forEach((u) => {
-      const roleText = u.roles && u.roles.length ? ` [${u.roles.join(', ')}]` : '';
-      const opt = document.createElement('option');
-      opt.value = u.id;
-      opt.textContent = `${u.displayName}${roleText}`;
-      sel.appendChild(opt);
-    });
+      const selects = ['assign-paramedic', 'assign-driver', 'assign-physician'];
+      selects.forEach((selId, idx) => {
+        const sel = document.getElementById(selId);
+        if (!sel) return;
+        const prevValue = sel.value;
+        const defaultLabel = idx === 0 ? '-- Vyberte z online osob --' : '-- Neobsazeno --';
+        sel.innerHTML = `<option value="">${defaultLabel}</option>`;
 
-    if (prevValue) sel.value = prevValue;
-  });
-}
+        (users || []).forEach((u) => {
+          const roleText = u.roles && u.roles.length ? ` [${u.roles.join(', ')}]` : '';
+          const opt = document.createElement('option');
+          opt.value = u.id;
+          opt.textContent = `${u.displayName}${roleText}`;
+          sel.appendChild(opt);
+        });
 
-socket.on('users:online', (users) => {
-  renderOnlineUsersSelects(users);
-});
+        if (prevValue) sel.value = prevValue;
+      });
+    }
 
-async function fetchOnlineUsersManual() {
-  try {
-    const res = await fetch(`${SERVER_URL}api/users/online`);
-    if (res.ok) {
-      const users = await res.json();
+    socket.on('users:online', (users) => {
       renderOnlineUsersSelects(users);
-    }
-  } catch (e) {}
-}
-
-async function createCrewFromOnlineUsers() {
-  const actor = getDiscordUser();
-  if (!actor || !hasUserPermission('MANAGE_CREWS')) {
-    return alert('Nemáte oprávnění vytvářet posádky.');
-  }
-
-  const vehicle = document.getElementById('assign-vehicle').value.trim();
-  const type = document.getElementById('assign-type').value;
-  const base = document.getElementById('assign-base').value.trim();
-  const paramedicId = document.getElementById('assign-paramedic').value;
-  const driverId = document.getElementById('assign-driver').value;
-  const physicianId = document.getElementById('assign-physician').value;
-
-  if (!vehicle || !paramedicId) {
-    return alert('Zadejte volací znak vozidla a vyberte vedoucího posádky.');
-  }
-  if ((driverId && driverId === paramedicId) || (physicianId && (physicianId === paramedicId || physicianId === driverId))) {
-    return alert('Jedna osoba nemůže zastávat dvě pozice ve stejné posádce.');
-  }
-
-  try {
-    const res = await fetch(`${SERVER_URL}api/crews/assign`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        actorDiscordId: actor.id,
-        vehicle,
-        type,
-        base,
-        paramedicId,
-        driverId: driverId || null,
-        physicianId: physicianId || null
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      return alert(data.error || 'Chyba při vytváření posádky.');
-    }
-
-    document.getElementById('assign-vehicle').value = '';
-    document.getElementById('assign-paramedic').value = '';
-    document.getElementById('assign-driver').value = '';
-    document.getElementById('assign-physician').value = '';
-    fetchCrewsManual();
-  } catch (e) {
-    alert('Nepodařilo se spojit se serverem.');
-  }
-}
-    function initCall() {
-      const now = new Date();
-      document.getElementById('cad-time').value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      document.getElementById('cad-event-id').textContent = 'VÝZVA: ZOS-' + Date.now().toString().slice(-6);
-    }
-
-    function setQuickIndication(text, formType) {
-      document.getElementById('cad-indication').value = text;
-      document.getElementById('cad-target-form').value = formType;
-      if (formType === 'LEKARSKA') {
-        document.getElementById('cad-priority').value = 'III. Stupeň';
-      }
-    }
-
-    function clearSelectedCrews() {
-      document.querySelectorAll('input[name="selected_crew"]').forEach(cb => {
-        cb.checked = false;
-      });
-    }
-
-    function syncFormWithSelectedCrews() {
-      const checked = Array.from(document.querySelectorAll('input[name="selected_crew"]:checked'));
-      const hasKoroner = checked.some(cb => {
-        const crew = JSON.parse(cb.closest('label').dataset.crew);
-        return crew.type === 'KORONER';
-      });
-      if (hasKoroner) {
-        document.getElementById('cad-target-form').value = 'LEKARSKA';
-      }
-    }
-
-    function renderCrews(crews) {
-      const container = document.getElementById('crews-container');
-      const btn = document.getElementById('btn-dispatch');
-      const badge = document.getElementById('crew-count-badge');
-      container.innerHTML = '';
-
-      badge.textContent = crews ? crews.length : 0;
-
-      if (!crews || crews.length === 0) {
-        container.innerHTML = `
-          <div class="p-4 bg-slate-800/80 border border-dashed border-slate-600 rounded text-center">
-            <p class="font-bold text-amber-400 text-xs">Žádná posádka není přihlášena.</p>
-            <p class="text-[11px] text-slate-400 mt-1">Záchranáři se hlásí přes „Nástup do služby“, nebo níže přihlaste do výjezdu přímo sebe (Dispečera ZOS).</p>
-          </div>
-        `;
-        btn.disabled = true;
-        return;
-      }
-
-      btn.disabled = false;
-      crews.forEach((c) => {
-        const div = document.createElement('label');
-        div.className = 'flex items-center justify-between p-3 bg-slate-800 border border-slate-700 hover:border-amber-400 rounded cursor-pointer transition';
-
-        let typeBadgeClass = 'bg-blue-900/60 text-sky-300';
-        if (c.type === 'KORONER') typeBadgeClass = 'bg-purple-900/80 text-purple-200 border border-purple-600';
-        if (c.type === 'ZOS' || c.type === 'IP') typeBadgeClass = 'bg-amber-900/80 text-amber-200 border border-amber-600';
-
-        div.innerHTML = `
-          <div class="flex items-center gap-3">
-            <input type="checkbox" name="selected_crew" value="${c.vehicle}" onchange="syncFormWithSelectedCrews()" class="w-4 h-4 text-amber-500 rounded">
-            <div>
-              <p class="font-bold text-white text-xs">${c.vehicle} <span class="${typeBadgeClass} px-1.5 py-0.5 rounded text-[10px]">${c.type}</span></p>
-              <p class="text-[11px] text-slate-300">Vedoucí: <b>${c.paramedic}</b>${c.driver ? ' | ' + c.driver : ''}</p>
-              <p class="text-[10px] text-slate-400">Základna: ${c.base || '-'}</p>
-            </div>
-          </div>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-900 text-emerald-300 border border-emerald-700">VOLNÝ</span>
-        `;
-        div.dataset.crew = JSON.stringify(c);
-        container.appendChild(div);
-      });
-    }
-
-    socket.on('crews:list', (crews) => {
-      renderCrews(crews);
     });
 
-    socket.on('crew:error', (err) => {
-      if (err && err.message) alert(err.message);
-    });
-
-    async function fetchCrewsManual() {
+    async function fetchOnlineUsersManual() {
       try {
-        const res = await fetch(`${SERVER_URL}api/crews`);
-        const data = await res.json();
-        renderCrews(data);
-      } catch (e) {
-        console.error('Chyba REST API posádek:', e);
-      }
-    }
-
-    socket.on('connect', () => {
-      document.getElementById('ws-dot').className = 'w-3 h-3 rounded-full bg-emerald-500 animate-pulse';
-      document.getElementById('ws-text').textContent = 'ONLINE (WS)';
-      socket.emit('crews:get');
-      fetchCrewsManual();
-    });
-
-    socket.on('disconnect', () => {
-      document.getElementById('ws-dot').className = 'w-3 h-3 rounded-full bg-red-500';
-      document.getElementById('ws-text').textContent = 'OFFLINE';
-    });
-
-    function dispatchSelectedCrew() {
-      const checkedBoxes = Array.from(document.querySelectorAll('input[name="selected_crew"]:checked'));
-      if (checkedBoxes.length === 0) return alert('Vyberte alespoň jednu posádku.');
-
-      const location = document.getElementById('cad-location').value.trim();
-      const indication = document.getElementById('cad-indication').value.trim();
-      if (!location || !indication) return alert('Zadejte místo události a indikaci.');
-
-      const crews = checkedBoxes.map(cb => JSON.parse(cb.closest('label').dataset.crew));
-      const eventId = document.getElementById('cad-event-id').textContent.replace('VÝZVA: ', '');
-      const baseTargetForm = document.getElementById('cad-target-form').value;
-
-      let myShift = null;
-      try { myShift = JSON.parse(sessionStorage.getItem('zzs_active_shift') || 'null'); } catch (e) {}
-
-      let myDispatchedPayload = null;
-      let myDispatchedTargetForm = null;
-      const dispatchedVehicles = [];
-
-      crews.forEach((crew) => {
-        const targetForm = crew.type === 'KORONER' ? 'LEKARSKA' : baseTargetForm;
-        const payload = {
-          id: eventId,
-          time: document.getElementById('cad-time').value,
-          vehicle: crew.vehicle,
-          crewType: crew.type,
-          paramedic: crew.paramedic,
-          driver: crew.driver,
-          physician: crew.physician,
-          base: crew.base,
-          location: location,
-          indication: indication,
-          phone: document.getElementById('cad-phone').value,
-          caller: document.getElementById('cad-caller').value,
-          patient: document.getElementById('cad-patient').value,
-          patientAge: document.getElementById('cad-patient-age').value,
-          charakter: document.getElementById('cad-charakter').value,
-          priority: document.getElementById('cad-priority').value,
-          targetForm: targetForm,
-          note: document.getElementById('cad-note').value
-        };
-
-        socket.emit('dispatch:send', payload);
-        dispatchedVehicles.push(crew.vehicle);
-
-        if (myShift && myShift.vehicle === crew.vehicle) {
-          myDispatchedPayload = payload;
-          myDispatchedTargetForm = targetForm;
+        const res = await fetch(`${SERVER_URL}/api/users/online`);
+        if (res.ok) {
+          const users = await res.json();
+          renderOnlineUsersSelects(users);
         }
-      });
+      } catch (e) {}
+    }
 
-      if (myDispatchedPayload) {
-        localStorage.setItem('zzs_accepted_dispatch', JSON.stringify(myDispatchedPayload));
-        if (confirm(`🚨 Vyslal(a) jste svou vlastní posádku (${myDispatchedPayload.vehicle}) spolu s dalšími (${dispatchedVehicles.join(', ')}). Chcete rovnou otevřít předvyplněnou výjezdovou kartu?`)) {
-          window.location.href = myDispatchedTargetForm === 'LEKARSKA' ? 'lekarska.html' : 'zov.html';
-          return;
-        }
-      } else {
-        alert(`🚨 K události ${eventId} byly vyslány posádky: ${dispatchedVehicles.join(', ')}.`);
+    async function createCrewFromOnlineUsers() {
+      const actor = typeof getDiscordUser === 'function' ? getDiscordUser() : null;
+      if (!actor || (typeof hasUserPermission === 'function' && !hasUserPermission('MANAGE_CREWS'))) {
+        return alert('Nemáte oprávnění vytvářet posádky.');
       }
 
-      document.getElementById('cad-location').value = '';
-      document.getElementById('cad-indication').value = '';
-      clearSelectedCrews();
-      initCall();
-    }
-
-    function registerSelfAsDispatcher() {
-      if (typeof requireDiscordAuth === 'function' && !requireDiscordAuth()) return;
-      const discordUser = typeof getDiscordUser === 'function' ? getDiscordUser() : null;
-
-      const name = prompt('Zadejte jméno dispečera / operátora ZOS, který vyráží na místo:', (discordUser && discordUser.displayName) || 'Operátor ZOS-1');
-      if (!name) return;
-      const callsign = prompt('Zadejte volací znak vozu dispečera / IP:', 'ZOS-100 (Dispečer)');
-      if (!callsign) return;
-
-      const dispCrew = {
-        active: true,
-        discordId: discordUser ? discordUser.id : '',
-        vehicle: callsign.trim(),
-        type: 'ZOS',
-        base: 'Operační středisko ZOS',
-        paramedic: name.trim(),
-        driver: '',
-        physician: ''
-      };
-
-      sessionStorage.setItem('zzs_active_shift', JSON.stringify(dispCrew));
-      socket.emit('crew:login', dispCrew);
-      fetch(`${SERVER_URL}api/crews/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(dispCrew)
-      }).then(() => fetchCrewsManual());
-    }
-
-    function quickAddKoronerCrew() {
-      if (typeof requireDiscordAuth === 'function' && !requireDiscordAuth()) return;
-      const discordUser = typeof getDiscordUser === 'function' ? getDiscordUser() : null;
-
-      const docName = prompt('Zadejte jméno ohledávajícího lékaře (Koronera):', (discordUser && discordUser.displayName) || 'MUDr. Jan Veselý');
-      if (!docName) return;
-
-      const koronerCrew = {
-        active: true,
-        discordId: discordUser ? discordUser.id : '',
-        vehicle: 'KORONER-1',
-        type: 'KORONER',
-        base: 'ZZS PrahaRP - Koroner',
-        paramedic: docName.trim(),
-        driver: '',
-        physician: docName.trim()
-      };
-
-      socket.emit('crew:login', koronerCrew);
-      fetch(`${SERVER_URL}api/crews/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(koronerCrew)
-      }).then(() => {
-        document.getElementById('cad-target-form').value = 'LEKARSKA';
-        fetchCrewsManual();
-      });
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      initCall();
-      fetchCrewsManual();
-      if (typeof bindAutoLogoutOnClose === 'function') {
-        bindAutoLogoutOnClose(() => socket);
-      }
-    });
-  </script>
-</body>
-</html>
-```[cite: 7]
+      const vehicle = document.getElementById('assign-vehicle').value.trim();
+      const type = document.getElementById('assign-type').value;
+      const base = document.getElementById('assign-base').value.trim();
+      const paramedicId = document.get
