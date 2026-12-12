@@ -3,6 +3,28 @@ const AUTH_SERVER_URL = "https://37.60.241.137:2584";
 const DISCORD_USER_KEY = "zzs_discord_user";
 const SHIFT_KEY = "zzs_active_shift";
 
+function getStoredShift() {
+  try {
+    const fromSession = sessionStorage.getItem(SHIFT_KEY);
+    if (fromSession) return JSON.parse(fromSession);
+    const fromLocal = localStorage.getItem(SHIFT_KEY);
+    return fromLocal ? JSON.parse(fromLocal) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function setStoredShift(shiftData) {
+  const serialized = JSON.stringify(shiftData);
+  sessionStorage.setItem(SHIFT_KEY, serialized);
+  localStorage.setItem(SHIFT_KEY, serialized);
+}
+
+function clearStoredShift() {
+  sessionStorage.removeItem(SHIFT_KEY);
+  localStorage.removeItem(SHIFT_KEY);
+}
+
 function parseDiscordAuthFromHash() {
   if (!window.location.hash || !window.location.hash.includes("discord_auth=")) return;
   try {
@@ -47,11 +69,11 @@ function requireDiscordAuth() {
 
 function logoutDiscord(socketInstance = null) {
   const user = getDiscordUser();
-  let shift = null;
-  try { shift = JSON.parse(sessionStorage.getItem(SHIFT_KEY) || "null"); } catch (e) {}
+  const shift = getStoredShift();
+  const activeSocket = socketInstance || window.socket || null;
 
-  if (socketInstance && socketInstance.connected && shift && shift.vehicle) {
-    socketInstance.emit("crew:logout", shift.vehicle);
+  if (activeSocket && activeSocket.connected && shift && shift.vehicle) {
+    activeSocket.emit("crew:logout", shift.vehicle);
   }
 
   fetch(`${AUTH_SERVER_URL}/api/users/logout`, {
@@ -64,15 +86,13 @@ function logoutDiscord(socketInstance = null) {
   }).catch(() => {});
 
   sessionStorage.removeItem(DISCORD_USER_KEY);
-  sessionStorage.removeItem(SHIFT_KEY);
-  localStorage.removeItem(SHIFT_KEY);
+  clearStoredShift();
   window.location.href = "index.html";
 }
 
 function applyRoleVisibility() {
   const canDispecink = hasUserPermission("ACCESS_DISPECINK");
 
-  // Skrytí všech prvků označených data-permission="ACCESS_DISPECINK"
   document.querySelectorAll("[data-permission]").forEach((el) => {
     const reqPerm = el.getAttribute("data-permission");
     if (!hasUserPermission(reqPerm)) {
@@ -82,7 +102,6 @@ function applyRoleVisibility() {
     }
   });
 
-  // Pokud je uživatel přímo na dispecink.html bez práva ACCESS_DISPECINK, přesměrujeme ho
   if (window.location.pathname.endsWith("dispecink.html") && !canDispecink) {
     alert("Přístup odepřen. Karta Dispečink ZOS je přístupná pouze pro Operátora ZOS, Inspektora provozu a Hlavního operátora ZOS.");
     window.location.href = "index.html";
@@ -98,9 +117,10 @@ function renderDiscordAuthUI() {
       const roleBadge = user.roles && user.roles.length
         ? `<span class="text-[10px] bg-white/15 px-1.5 py-0.5 rounded text-sky-200">${user.roles[0]}</span>`
         : "";
+      const safeAvatar = user.avatar || "";
       container.innerHTML = `
         <div class="flex items-center gap-2 bg-indigo-600/20 border border-indigo-400/40 px-2.5 py-1 rounded text-xs">
-          <img src="${user.avatar}" alt="${user.displayName}" class="w-5 h-5 rounded-full object-cover">
+          ${safeAvatar ? `<img src="${safeAvatar}" alt="${user.displayName}" class="w-5 h-5 rounded-full object-cover">` : ""}
           <span class="font-semibold text-white">${user.displayName}</span>
           ${roleBadge}
           <button type="button" onclick="logoutDiscord(window.socket)" class="ml-1 text-red-300 hover:text-red-100 font-bold" title="Odhlásit">✕</button>
@@ -120,6 +140,8 @@ function renderDiscordAuthUI() {
 
 function registerSessionSocket(socket) {
   if (!socket) return;
+  window.socket = socket;
+
   const register = () => {
     const user = getDiscordUser();
     if (user && user.id) {
@@ -130,7 +152,6 @@ function registerSessionSocket(socket) {
   if (socket.connected) register();
   socket.on("connect", register);
 
-  // Když dispečer / inspektor zařadí tohoto uživatele do posádky, automaticky se mu zapne směna a pager
   socket.on("crew:assigned", (assignment) => {
     const user = getDiscordUser();
     if (!user || !assignment || !Array.isArray(assignment.memberIds)) return;
@@ -145,7 +166,7 @@ function registerSessionSocket(socket) {
         driver: assignment.driver,
         physician: assignment.physician
       };
-      sessionStorage.setItem(SHIFT_KEY, JSON.stringify(shiftData));
+      setStoredShift(shiftData);
       if (typeof updateShiftUI === "function") updateShiftUI();
       alert(`🚑 Byli jste dispečinkem zařazeni do posádky ${assignment.vehicle} (${assignment.type})! Pager ZZS je aktivní.`);
     }
@@ -159,10 +180,9 @@ function bindAutoLogoutOnClose(getSocketFn) {
     sent = true;
 
     const user = getDiscordUser();
-    let shift = null;
-    try { shift = JSON.parse(sessionStorage.getItem(SHIFT_KEY) || "null"); } catch (e) {}
+    const shift = getStoredShift();
 
-    const sock = typeof getSocketFn === "function" ? getSocketFn() : null;
+    const sock = typeof getSocketFn === "function" ? getSocketFn() : window.socket;
     if (sock && sock.connected && shift && shift.vehicle) {
       sock.emit("crew:logout", shift.vehicle);
     }
@@ -177,7 +197,7 @@ function bindAutoLogoutOnClose(getSocketFn) {
       }
     }
 
-    sessionStorage.removeItem(SHIFT_KEY);
+    clearStoredShift();
   };
 
   window.addEventListener("pagehide", triggerLogoutOnClose);

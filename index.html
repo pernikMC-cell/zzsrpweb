@@ -1,507 +1,146 @@
-<!DOCTYPE html>
-<html lang="cs" class="light">
-<head>
-  <script src="discord-session.js"></script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ZZS PrahaRP | Portál</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-  <script src="discord-session.js"></script>
- 
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="discord-session.js"></script>
+<script>
+  const SERVER_URL = "https://37.60.241.137:2584";
+  const socket = io(SERVER_URL, {
+    transports: ["websocket", "polling"]
+  });
+  window.socket = socket;
 
-  <style>
-    :root {
-      --portal-bg: #f4f6f8;
-      --portal-text: #1b2a3a;
-      --card-bg: #ffffff;
-      --card-border: #d7dee7;
-      --input-bg: #ffffff;
-      --input-text: #111827;
-      --input-border: #cbd5e1;
+  if (typeof registerSessionSocket === "function") {
+    registerSessionSocket(socket);
+  }
+  if (typeof bindAutoLogoutOnClose === "function") {
+    bindAutoLogoutOnClose(() => socket);
+  }
+
+  function getShiftData() {
+    try {
+      return JSON.parse(
+        sessionStorage.getItem("zzs_active_shift") ||
+        localStorage.getItem("zzs_active_shift") ||
+        "null"
+      );
+    } catch (e) {
+      return null;
     }
-    html.dark {
-      --portal-bg: #0b1329;
-      --portal-text: #f1f5f9;
-      --card-bg: #1e293b;
-      --card-border: #334155;
-      --input-bg: #0f172a;
-      --input-text: #f8fafc;
-      --input-border: #475569;
+  }
+
+  function openShiftModal() {
+    const modal = document.getElementById("modal-shift");
+    if (!modal) return;
+    const shift = getShiftData();
+    if (shift) {
+      const vEl = document.getElementById("shift-vehicle");
+      const tEl = document.getElementById("shift-type");
+      const bEl = document.getElementById("shift-base");
+      const pEl = document.getElementById("shift-paramedic");
+      const dEl = document.getElementById("shift-driver");
+      const phEl = document.getElementById("shift-physician");
+
+      if (vEl && shift.vehicle) vEl.value = shift.vehicle;
+      if (tEl && shift.type) tEl.value = shift.type;
+      if (bEl && shift.base) bEl.value = shift.base;
+      if (pEl && shift.paramedic) pEl.value = shift.paramedic;
+      if (dEl && shift.driver) dEl.value = shift.driver;
+      if (phEl && shift.physician) phEl.value = shift.physician;
     }
-    body { 
-      background-color: var(--portal-bg); 
-      color: var(--portal-text); 
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
-      font-size: 13px; 
-      transition: background-color 0.2s, color 0.2s;
-    }
-    .panel { 
-      border-radius: 0.5rem; 
-      border: 1px solid var(--card-border); 
-      background-color: var(--card-bg); 
-      box-shadow: 0 1px 3px rgba(21, 43, 67, 0.08); 
-    }
-    .card-link { transition: transform 0.15s ease, box-shadow 0.15s ease; }
-    .card-link:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(21, 43, 67, 0.12); }
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
 
-    .modal-input {
-      background-color: var(--input-bg);
-      color: var(--input-text);
-      border: 1px solid var(--input-border);
-    }
-    .modal-input:focus {
-      border-color: #38bdf8;
-      outline: none;
-      box-shadow: 0 0 0 1px #38bdf8;
-    }
+  function closeShiftModal() {
+    const modal = document.getElementById("modal-shift");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
 
-    @keyframes pulse-border {
-      0%, 100% { border-color: #ef4444; box-shadow: 0 0 25px rgba(239, 68, 68, 0.7); }
-      50% { border-color: #f59e0b; box-shadow: 0 0 40px rgba(245, 158, 11, 0.9); }
-    }
-    .pager-modal-box {
-      animation: pulse-border 1s infinite;
-    }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col">
+  function updateShiftUI() {
+    const shift = getShiftData();
+    const statusText = document.getElementById("shift-status-text");
+    const badge = document.getElementById("shift-badge");
 
-  <!-- Horní lišta -->
-  <header class="border-b-[3px] border-[#c4161c] bg-[#152b43] text-white px-4 py-3">
-    <div class="mx-auto flex max-w-6xl items-center justify-between">
-      <div class="flex items-center gap-3">
-        <span class="grid size-9 place-items-center rounded bg-[#c4161c] text-white font-bold text-lg">🚑</span>
-        <span class="font-bold text-lg">ZZS PrahaRP</span>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" onclick="testPagerSound()" class="bg-white/10 hover:bg-white/20 border border-white/20 px-2.5 py-1.5 rounded text-xs font-semibold text-white transition" title="Otestovat gong a pager ZZS">
-          🔔 Test pageru ZZS
-        </button>
-        <div id="discord-auth-box"></div>
-        <a href="dispecink.html" data-permission="ACCESS_DISPECINK" class="bg-amber-600 hover:bg-amber-700 px-3 py-1.5 rounded text-xs font-bold text-white transition">
-  📻 Dispečink ZOS
-</a>
-        <a href="lekarska.html" class="bg-purple-700 hover:bg-purple-800 px-3 py-1.5 rounded text-xs font-bold text-white transition">
-          🩺 Lékař / Koroner
-        </a>
-        <a href="archiv.html" class="bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-1.5 rounded text-xs font-semibold text-white transition">
-          📂 Kniha výjezdů
-        </a>
-        <button type="button" onclick="toggleTheme()" class="bg-white/10 hover:bg-white/20 border border-white/20 px-2.5 py-1.5 rounded text-xs font-semibold text-white transition" title="Přepnout denní / noční režim">
-          <span id="theme-icon">🌙</span>
-        </button>
-      </div>
-    </div> 
-
-  </header> 
-
-  <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 flex flex-col gap-6">
-  
-
-    <!-- Karty všech 5 modulů -->
-    <div class="grid gap-4 md:grid-cols-5">
-      <!-- 1. Dispečink ZOS -->
-      <article data-permission="ACCESS_DISPECINK" class="panel card-link p-5 border-amber-500/40 flex flex-col justify-between">
-        <div>
-          <h2 class="font-bold text-base text-amber-500 mb-1">Dispečink ZOS (155)</h2>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Příjem tísňových hovorů, vyslání posádek, koronera nebo samotného dispečera.</p>
-        </div>
-        <a href="dispecink.html"  class="bg-amber-600 hover:bg-amber-700 text-white text-center py-2 rounded text-xs font-bold transition">Otevřít ZOS CAD →</a>
-      </article> 
-
-      <!-- 2. EKP / ZOV -->
-      <article class="panel card-link p-5 flex flex-col justify-between">
-        <div>
-          <h2 class="font-bold text-base text-sky-600 dark:text-sky-400 mb-1">Vypsat ZOV (EKP)</h2>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Elektronická karta pacienta. Automaticky přebírá přijaté výzvy z pageru.</p>
-        </div>
-        <a href="zov.html" class="bg-[#152b43] hover:bg-[#0e1f31] text-white text-center py-2 rounded text-xs font-semibold transition">Otevřít EKP →</a>
-      </article>
-
-      <!-- 3. Lékařská zpráva & Koroner -->
-      <article class="panel card-link p-5 border-purple-500/40 flex flex-col justify-between">
-        <div>
-          <h2 class="font-bold text-base text-purple-600 dark:text-purple-400 mb-1">Lékař & Koroner</h2>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Protokol o ohledání zemřelého (koroner) a lékařská zpráva s příjmem z pageru.</p>
-        </div>
-        <a href="lekarska.html" class="bg-purple-700 hover:bg-purple-800 text-white text-center py-2 rounded text-xs font-bold transition">Otevřít Koronera →</a>
-      </article>
-
-      <!-- 4. Negativní reverz -->
-      <article class="panel card-link p-5 flex flex-col justify-between">
-        <div>
-          <h2 class="font-bold text-base text-red-500 mb-1">Negativní reverz</h2>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Odmítnutí transportu / péče dle § 34 zákona 372/2011 Sb.</p>
-        </div>
-        <a href="reverz.html" class="bg-[#152b43] hover:bg-[#0e1f31] text-white text-center py-2 rounded text-xs font-semibold transition">Vypsat reverz →</a>
-      </article>
-
-      <!-- 5. Kniha výjezdů -->
-      <article class="panel card-link p-5 border-blue-400/30 flex flex-col justify-between">
-        <div>
-          <h2 class="font-bold text-base text-sky-600 dark:text-sky-400 mb-1">Kniha výjezdů</h2>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Centrální archiv všech výjezdů, zpráv koronera a reverzů v databázi.</p>
-        </div>
-        <a href="archiv.html" class="bg-[#152b43] hover:bg-[#0e1f31] text-white text-center py-2 rounded text-xs font-semibold transition">Otevřít knihu →</a>
-      </article>
-    </div>
-  </main>
-
-  <!-- VYSKAKOVACÍ OKNO PAGERU: PŘÍCHOZÍ TÍSŇOVÁ VÝZVA -->
-  <div id="pager-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-    <div class="pager-modal-box bg-slate-900 text-white border-4 border-red-600 rounded-xl max-w-lg w-full overflow-hidden shadow-2xl">
-      <div class="bg-red-600 px-5 py-3 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl animate-bounce">🚨</span>
-          <div>
-            <h3 class="font-extrabold text-base tracking-wide uppercase" id="pg-header-title">Tísňová výzva ZOS – Výjezd!</h3>
-            <p class="text-xs text-red-100 font-mono" id="pg-id">VÝZVA: -</p>
-          </div>
-        </div>
-        <span class="bg-black/40 px-2.5 py-1 rounded text-xs font-bold font-mono" id="pg-time">--:--</span>
-      </div>
-
-      <div class="p-5 space-y-3 text-sm">
-        <div class="grid grid-cols-3 gap-2 bg-slate-800 p-3 rounded-lg border border-slate-700">
-          <div>
-            <span class="text-[11px] uppercase text-slate-400 block font-bold">Posádka</span>
-            <span class="font-extrabold text-sm text-sky-400" id="pg-vehicle">-</span>
-          </div>
-          <div class="text-center">
-            <span class="text-[11px] uppercase text-slate-400 block font-bold">Charakter</span>
-            <span class="font-bold text-sm text-emerald-400" id="pg-charakter">-</span>
-          </div>
-          <div class="text-right">
-            <span class="text-[11px] uppercase text-slate-400 block font-bold">Naléhavost</span>
-            <span class="font-bold text-sm text-amber-400" id="pg-priority">-</span>
-          </div>
-        </div>
-
-        <div class="bg-slate-800/90 p-3 rounded-lg border border-slate-700">
-          <span class="text-[11px] uppercase text-slate-400 block font-bold">📍 Místo události (Adresa)</span>
-          <p class="font-bold text-base text-white mt-0.5" id="pg-location">-</p>
-        </div>
-
-        <div class="bg-red-950/60 p-3 rounded-lg border border-red-800/80">
-          <span class="text-[11px] uppercase text-red-300 block font-bold">🩺 Indikace / Důvod výjezdu</span>
-          <p class="font-bold text-base text-amber-300 mt-0.5" id="pg-indication">-</p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2 text-xs bg-slate-800/60 p-3 rounded-lg border border-slate-700">
-          <div>
-            <span class="text-slate-400 block font-semibold">Pacient / Osoba:</span>
-            <strong class="text-white" id="pg-patient">-</strong>
-          </div>
-          <div>
-            <span class="text-slate-400 block font-semibold">Oznamovatel:</span>
-            <strong class="text-white" id="pg-caller">-</strong>
-          </div>
-          <div class="col-span-2 pt-1 border-t border-slate-700/80 mt-1">
-            <span class="text-slate-400 block font-semibold">Upřesnění / Poznámka dispečera:</span>
-            <strong class="text-amber-200" id="pg-note">-</strong>
-          </div>
-        </div>
-
-        <div class="pt-3">
-          <button type="button" onclick="acceptDispatchCall()" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-extrabold text-base py-3.5 px-4 rounded-lg shadow-lg flex items-center justify-center gap-2 transition cursor-pointer">
-            <span id="pg-accept-btn-text">✅ PŘIJMOUT VÝZVU A OTEVŘÍT KARTU</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODÁL PŘIHLÁŠENÍ DO SLUŽBY (OPRAVENÝ KONTRAST V TMAVÉM REŽIMU) -->
-  <div id="modal-shift" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/60 p-4">
-    <div class="rounded-lg shadow-xl w-full max-w-md overflow-hidden flex flex-col border" style="background-color: var(--card-bg); border-color: var(--card-border);">
-      <div class="bg-[#152b43] text-white px-4 py-3 flex items-center justify-between">
-        <span class="font-bold text-sm">🚑 Nástup do služby / Přihlášení posádky</span>
-        <button onclick="closeShiftModal()" class="text-gray-300 hover:text-white font-bold">✕</button>
-      </div>
-
-      <div class="p-4 flex flex-col gap-3 text-xs">
-        <div>
-          <label class="font-bold block mb-1 text-sky-500">Vozidlo / Volací znak *</label>
-          <input type="text" id="sh-vehicle" placeholder="např. RZP-110, KORONER-1, IP-100, ZOS-1" class="modal-input w-full rounded px-2.5 py-1.5 font-semibold">
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="font-bold block mb-1 text-sky-500">Typ posádky *</label>
-            <select id="sh-type" class="modal-input w-full rounded px-2 py-1.5 font-semibold">
-              <option value="RZP">RZP (Zdravotnická pomoc)</option>
-              <option value="RLP">RLP (Lékařská pomoc)</option>
-              <option value="RV">RV (Rendez-Vous lékař)</option>
-              <option value="IP">IP (Inspektor provozu)</option>
-              <option value="KORONER">KORONER (Ohledávající lékař)</option>
-              <option value="ZOS">ZOS (Výjezd dispečera)</option>
-            </select>
-          </div>
-          <div>
-            <label class="font-bold block mb-1 text-sky-500">Základna *</label>
-            <input type="text" id="sh-base" placeholder="např. Nádražní" class="modal-input w-full rounded px-2.5 py-1.5">
-          </div>
-        </div>
-        <div>
-          <label class="font-bold block mb-1 text-sky-500">Vedoucí VS (Záchranář / Lékař / Inspektor / Dispečer) *</label>
-          <input type="text" id="sh-paramedic" placeholder="Jméno a příjmení" class="modal-input w-full rounded px-2.5 py-1.5 font-semibold">
-        </div>
-        <div>
-          <label class="font-bold block mb-1 text-sky-500">Řidič / Člen posádky</label>
-          <input type="text" id="sh-driver" placeholder="Jméno řidiče / člena" class="modal-input w-full rounded px-2.5 py-1.5">
-        </div>
-
-        <div class="flex items-center justify-between pt-2 border-t mt-2" style="border-color: var(--card-border);">
-          <button type="button" onclick="endShift()" id="btn-end-shift" class="hidden px-3 py-1.5 bg-red-600/20 text-red-400 border border-red-500/40 hover:bg-red-600/30 rounded font-semibold transition">
-            Ukončit službu
-          </button>
-          <div class="flex items-center gap-2 ml-auto">
-            <button type="button" onclick="closeShiftModal()" class="px-3 py-1.5 border rounded hover:opacity-80 transition" style="border-color: var(--input-border);">Zrušit</button>
-            <button type="button" onclick="saveShift()" class="px-4 py-1.5 bg-blue-600 text-white rounded font-bold hover:bg-blue-700 transition">
-              Zahájit službu
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    function initTheme() {
-      const savedTheme = localStorage.getItem('zzs_theme') || 'light';
-      applyTheme(savedTheme);
-    }
-
-    function applyTheme(theme) {
-      const html = document.documentElement;
-      const icon = document.getElementById('theme-icon');
-      if (theme === 'dark') {
-        html.classList.add('dark');
-        html.classList.remove('light');
-        if (icon) icon.textContent = '☀️';
-      } else {
-        html.classList.remove('dark');
-        html.classList.add('light');
-        if (icon) icon.textContent = '🌙';
+    if (shift && shift.active) {
+      if (statusText) {
+        statusText.textContent = `${shift.vehicle || "Vozidlo"} (${shift.type || "Posádka"}) – ${shift.base || "Výjezdová základna"}`;
       }
-      localStorage.setItem('zzs_theme', theme);
-    }
-
-    function toggleTheme() {
-      const isDark = document.documentElement.classList.contains('dark');
-      applyTheme(isDark ? 'light' : 'dark');
-    }
-
-    // =========================================================
-    // AUTENTICKÝ ZVUK ČESKÉ ZZS (GONG ZÁKLADNY + PAGER 2730 Hz)
-    // =========================================================
-    let pagerInterval = null;
-    let pagerTimeout = null;
-    let audioCtx = null;
-    let pendingCallData = null;
-
-    function ensureAudioContext() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (badge) {
+        badge.textContent = "NA SMĚNĚ";
+        badge.className = "px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40";
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
+    } else {
+      if (statusText) {
+        statusText.textContent = "Nejste přihlášeni na směně";
+      }
+      if (badge) {
+        badge.textContent = "MIMO SMĚNU";
+        badge.className = "px-2 py-0.5 rounded text-[11px] font-bold bg-slate-500/20 text-slate-300 border border-slate-400/30";
       }
     }
+  }
 
-    function playZzsStationGong() {
-      try {
-        ensureAudioContext();
-        const now = audioCtx.currentTime;
-        const gongNotes = [
-          { freq: 783.99, start: 0.00, dur: 0.30 }, // G5
-          { freq: 659.25, start: 0.28, dur: 0.30 }, // E5
-          { freq: 523.25, start: 0.56, dur: 0.55 }  // C5
-        ];
+  function saveShift() {
+    if (typeof requireDiscordAuth === "function" && !requireDiscordAuth()) return;
+    const user = typeof getDiscordUser === "function" ? getDiscordUser() : null;
 
-        gongNotes.forEach(note => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(note.freq, now + note.start);
+    const vehicle = (document.getElementById("shift-vehicle")?.value || "").trim();
+    const type = (document.getElementById("shift-type")?.value || "").trim();
+    const base = (document.getElementById("shift-base")?.value || "").trim();
+    const paramedic = (document.getElementById("shift-paramedic")?.value || "").trim();
+    const driver = (document.getElementById("shift-driver")?.value || "").trim();
+    const physician = (document.getElementById("shift-physician")?.value || "").trim();
 
-          gain.gain.setValueAtTime(0.25, now + note.start);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + note.start + note.dur);
-
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now + note.start);
-          osc.stop(now + note.start + note.dur);
-        });
-      } catch (e) {
-        console.warn('Nelze přehrát gong ZZS:', e);
-      }
+    if (!vehicle || !type || !base) {
+      alert("Vyplňte prosím alespoň vozidlo, typ posádky a základnu.");
+      return;
     }
 
-    function playSinglePagerBurst() {
-      try {
-        ensureAudioContext();
-        const now = audioCtx.currentTime;
-        const beepOffsets = [
-          0.00, 0.09, 0.18, 0.27, // 1. čtveřice
-          0.52, 0.61, 0.70, 0.79  // 2. čtveřice
-        ];
+    const shiftData = {
+      active: true,
+      discordId: user ? user.id : null,
+      vehicle,
+      type,
+      base,
+      paramedic,
+      driver,
+      physician,
+      startedAt: new Date().toISOString()
+    };
 
-        beepOffsets.forEach((offset) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(2730, now + offset);
-
-          gain.gain.setValueAtTime(0.16, now + offset);
-          gain.gain.setValueAtTime(0.16, now + offset + 0.05);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.065);
-
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now + offset);
-          osc.stop(now + offset + 0.065);
-        });
-      } catch (e) {
-        console.warn('Zvuk pageru nelze přehrát:', e);
-      }
+    if (typeof setStoredShift === "function") {
+      setStoredShift(shiftData);
+    } else {
+      const raw = JSON.stringify(shiftData);
+      sessionStorage.setItem("zzs_active_shift", raw);
+      localStorage.setItem("zzs_active_shift", raw);
     }
 
-    function startPagerAlarm() {
-      stopPagerAlarm();
-      playZzsStationGong();
-      pagerTimeout = setTimeout(() => {
-        playSinglePagerBurst();
-        pagerInterval = setInterval(playSinglePagerBurst, 1600);
-      }, 1200);
+    socket.emit("crew:shift_start", shiftData);
+    updateShiftUI();
+    closeShiftModal();
+  }
+
+  function endShift() {
+    const shift = getShiftData();
+    if (shift && shift.vehicle) {
+      socket.emit("crew:logout", shift.vehicle);
     }
-
-    function stopPagerAlarm() {
-      if (pagerTimeout) {
-        clearTimeout(pagerTimeout);
-        pagerTimeout = null;
-      }
-      if (pagerInterval) {
-        clearInterval(pagerInterval);
-        pagerInterval = null;
-      }
+    if (typeof clearStoredShift === "function") {
+      clearStoredShift();
+    } else {
+      sessionStorage.removeItem("zzs_active_shift");
+      localStorage.removeItem("zzs_active_shift");
     }
+    updateShiftUI();
+    closeShiftModal();
+  }
 
-    function testPagerSound() {
-      playZzsStationGong();
-      setTimeout(playSinglePagerBurst, 1200);
+  window.addEventListener("DOMContentLoaded", () => {
+    updateShiftUI();
+    const shiftBtn = document.getElementById("btn-open-shift") || document.querySelector("[data-open-shift]");
+    if (shiftBtn) {
+      shiftBtn.addEventListener("click", openShiftModal);
     }
-
-    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const SERVER_URL = "https://37.60.241.137:2584/";
-    const socket = io(SERVER_URL, { transports: ['websocket', 'polling'] }); 
-     registerSessionSocket(socket);
-     bindAutoLogoutOnClose(() => socket);
-    function getActiveShift() {
-      try { return JSON.parse(sessionStorage.getItem('zzs_active_shift') || 'null'); } catch(e) { return null; }
-    }
-
-    socket.on('dispatch:incoming', (call) => {
-      const shift = getActiveShift();
-      if (shift && shift.active && shift.vehicle === call.vehicle) {
-        pendingCallData = call;
-        
-        const isKoroner = call.targetForm === 'LEKARSKA' || call.crewType === 'KORONER';
-        document.getElementById('pg-header-title').textContent = isKoroner 
-          ? 'Výzva ZOS – Výjezd Koronera / Lékaře!' 
-          : 'Tísňová výzva ZOS – Výjezd!';
-        document.getElementById('pg-accept-btn-text').textContent = isKoroner
-          ? '✅ PŘIJMOUT VÝZVU A OTEVŘÍT PROTOKOL KORONERA'
-          : '✅ PŘIJMOUT VÝZVU A OTEVŘÍT EKP';
-
-        document.getElementById('pg-id').textContent = 'VÝZVA: ' + (call.id || '-');
-        document.getElementById('pg-time').textContent = call.time || '--:--';
-        document.getElementById('pg-vehicle').textContent = `${call.vehicle} (${call.crewType || 'RZP'})`;
-        document.getElementById('pg-charakter').textContent = call.charakter || 'PRI - Primární zásah';
-        document.getElementById('pg-priority').textContent = call.priority || 'II. Stupeň';
-        document.getElementById('pg-location').textContent = call.location || 'Neuvedeno';
-        document.getElementById('pg-indication').textContent = call.indication || 'Neuvedeno';
-        document.getElementById('pg-patient').textContent = [call.patient, call.patientAge].filter(Boolean).join(' / ') || 'Neznámý';
-        document.getElementById('pg-caller').textContent = [call.caller, call.phone].filter(Boolean).join(', ') || 'Neuveden';
-        document.getElementById('pg-note').textContent = call.note || 'Bez dalších poznámek';
-
-        const modal = document.getElementById('pager-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        startPagerAlarm();
-      }
-    });
-
-    function acceptDispatchCall() {
-      stopPagerAlarm();
-      const modal = document.getElementById('pager-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-
-      if (pendingCallData) {
-        localStorage.setItem('zzs_accepted_dispatch', JSON.stringify(pendingCallData));
-        if (pendingCallData.targetForm === 'LEKARSKA' || pendingCallData.crewType === 'KORONER') {
-          window.location.href = 'lekarska.html';
-        } else {
-          window.location.href = 'zov.html';
-        }
-      }
-    }
-
- function saveShift() {
-  if (typeof requireDiscordAuth === 'function' && !requireDiscordAuth()) return;
-
-  const discordUser = typeof getDiscordUser === 'function' ? getDiscordUser() : null;
-  const vehicle = document.getElementById('sh-vehicle').value.trim();
-  const paramedic = document.getElementById('sh-paramedic').value.trim();
-
-  if (!vehicle || !paramedic) return alert('Zadejte vozidlo a jméno vedoucího posádky.');
-
-  const shiftData = {
-    active: true,
-    discordId: discordUser ? discordUser.id : '',
-    vehicle: vehicle,
-    type: document.getElementById('sh-type').value,
-    base: document.getElementById('sh-base').value.trim(),
-    paramedic: paramedic,
-    driver: document.getElementById('sh-driver').value.trim()
-  };
-
-  sessionStorage.setItem('zzs_active_shift', JSON.stringify(shiftData));
-  socket.emit('crew:login', shiftData);
-
-  fetch(`${SERVER_URL}api/crews/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(shiftData)
-  }).catch(() => {});
-
-  playSinglePagerBurst();
- 
-}
-
-    function endShift() {
-      const shift = getActiveShift();
-      if (confirm('Ukončit směnu?')) {
-        if (shift && shift.vehicle) {
-          socket.emit('crew:logout', shift.vehicle);
-          fetch(`${SERVER_URL}api/crews/logout`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ vehicle: shift.vehicle })
-          }).catch(() => {});
-        }
-        sessionStorage.removeItem('zzs_active_shift');
- 
-   
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      initTheme();
- 
-    });
- 
-  </script>
-</body>
-</html>
+  });
+</script>
