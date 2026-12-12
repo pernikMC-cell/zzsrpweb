@@ -172,7 +172,7 @@
       } catch (e) { localRecords = []; }
 
       try {
-        const res = await fetch(`${SERVER_URL}/api/records`);
+        const res = await fetch(`${SERVER_URL}api/records`);
         if (res.ok) {
           dbRecords = await res.json();
           document.getElementById('db-sync-status').textContent = '🟢 Synchronizováno s centrální databází';
