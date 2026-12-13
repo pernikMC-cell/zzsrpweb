@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="cs" class="light">
 <head>
-  <script src="discord-session.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>EKP - Zdravotnická záchranná služba | Záznam o výjezdu</title>
@@ -915,11 +914,11 @@
         if (res.ok) {
           const records = await res.json();
           const filtered = records.filter(r => r.id && r.id.startsWith(prefixYear));
-          if (filtered.length > 0) {
+          if (filtered.length >= 0) {
             const maxNum = Math.max(...filtered.map(r => {
               const numStr = r.id.split('-')[2];
               return parseInt(numStr, 10) || 0;
-            }));
+            }), 0);
             return `${prefixYear}${String(maxNum + 1).padStart(3, '0')}`;
           }
         }
